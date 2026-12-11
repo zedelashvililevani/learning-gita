@@ -1,0 +1,84 @@
+diff --git a/handlers.js b/handlers.js
+index eb3dc91..3c9165d 100644
+--- a/handlers.js
++++ b/handlers.js
+@@ -185,7 +185,35 @@ async function handleRegistration(request, response) {
+   throw new Error('Supabase registration failed');
+ }
+ 
+-module.exports = { handlePushDevice, handleFriends, handleGlossary, handleProfile, handleRegistration };
++module.exports = { handleNotifications, handlePushDevice, handleFriends, handleGlossary, handleProfile, handleRegistration };
++
++const latestRequestNotification = `SELECT id FROM notifications
++  WHERE recipient = $1 AND sender = $2 AND kind = 'friend_request'
++  ORDER BY created_at DESC, id DESC LIMIT 1`;
++
++async function handleNotifications(request, response, senderId) {
++  response.setHeader('Cache-Control', 'no-store');
++  if (senderId) {
++    if (!uuidPattern.test(senderId)) return sendJson(request, response, 404, {error: 'Sender not found'});
++    const profile = await database().query(`SELECT profile_id, nickname, name, last_name FROM profiles p
++      WHERE p.profile_id = $2 AND EXISTS (SELECT 1 FROM notifications WHERE recipient = $1 AND sender = p.profile_id)`,
++      [request.account.id, senderId]);
++    return profile.rowCount ? sendJson(request, response, 200, profile.rows[0]) : sendJson(request, response, 404, {error: 'Sender not found'});
++  }
++  const result = await database().query(`WITH inbox AS (
++    SELECT id, kind, sender, body, created_at,
++      row_number() OVER (PARTITION BY sender, kind ORDER BY created_at DESC, id DESC) AS position
++    FROM notifications WHERE recipient = $1
++  )
++  SELECT n.id, n.kind, n.sender, n.body, n.created_at,
++    coalesce('@' || nullif(p.nickname,''), nullif(trim(concat_ws(' ',p.name,p.last_name)),''), 'View sender') AS sender_label,
++    CASE WHEN n.kind <> 'friend_request' THEN NULL
++         WHEN n.position <> 1 OR f.sender IS NULL THEN 'closed'
++         WHEN f.accepted THEN 'accepted' ELSE 'pending' END AS request_status
++  FROM inbox n JOIN profiles p ON p.profile_id = n.sender LEFT JOIN friend_requests f ON f.sender = n.sender AND f.recipient = $1
++  ORDER BY n.created_at DESC, n.id DESC`, [request.account.id]);
++  return sendJson(request, response, 200, result.rows);
++}
+ 
+ async function handleFriends(request, response, id) {
+   response.setHeader('Cache-Control', 'no-store');
+@@ -238,7 +266,15 @@ async function handleFriends(request, response, id) {
+     }
+   } else {
+     const command = request.method === 'PATCH' ? 'UPDATE friend_requests SET accepted = true' : 'DELETE FROM friend_requests';
+-    const result = await db.query(command + ' WHERE recipient = $1 AND sender = $2 AND NOT accepted', [me, id]);
++    const args = [me, id];
++    let condition = ' WHERE recipient = $1 AND sender = $2 AND NOT accepted';
++    if (url.searchParams.has('notificationId')) {
++      const notificationId = url.searchParams.get('notificationId');
++      if (!uuidPattern.test(notificationId)) return sendJson(request, response, 400, { error: 'Invalid notification ID' });
++      args.push(notificationId);
++      condition += ` AND $3::uuid = (${latestRequestNotification})`;
++    }
++    const result = await db.query(command + condition, args);
+     if (!result.rowCount) return sendJson(request, response, 404, { error: 'Request is no longer pending.' });
+   }
+   return sendJson(request, response, 200, { ok: true });
+diff --git a/src/api.controller.ts b/src/api.controller.ts
+index 5b9b594..65a0562 100644
+--- a/src/api.controller.ts
++++ b/src/api.controller.ts
+@@ -1,7 +1,7 @@
+ import { All, Controller, Get, Param, Post, Req, Res, ServiceUnavailableException, UseGuards } from '@nestjs/common';
+ import { SessionGuard, type AuthenticatedRequest } from './session.guard';
+ import type { ServerResponse } from 'node:http';
+-import { handlePushDevice, handleFriends, handleGlossary, handleProfile, handleRegistration } from '../handlers';
++import { handleNotifications, handlePushDevice, handleFriends, handleGlossary, handleProfile, handleRegistration } from '../handlers';
+ 
+ @Controller()
+ export class ApiController {
+@@ -25,6 +25,12 @@ export class ApiController {
+     }
+   }
+ 
++  @UseGuards(SessionGuard)
++  @Get(['notifications', 'notifications/senders/:id'])
++  async notifications(@Req() request: AuthenticatedRequest, @Res() response: ServerResponse, @Param('id') id?: string) {
++    await handleNotifications(request, response, id);
++  }
++
+   @UseGuards(SessionGuard)
+   @All('push-device')
+   async pushDevice(@Req() request: AuthenticatedRequest, @Res() response: ServerResponse) {

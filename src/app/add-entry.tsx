@@ -1,11 +1,11 @@
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { Stack } from 'expo-router/stack';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, ScrollView, Text, View } from 'react-native';
 
 import { EntryFields } from '@/components/entry-fields';
 import { Action, useWorkspaceColors, workspaceStyles as styles } from '@/components/workspace-ui';
-import { useGlossary, type Entry, type EntryDetails } from '@/hooks/use-glossary';
+import { getEntry, useGlossary, type Entry, type EntryDetails } from '@/hooks/use-glossary';
 
 const emptyDraft: EntryDetails = { abbr: '', shortDesc: '', fullDesc: '' };
 
@@ -17,10 +17,18 @@ function returnToGlossary() {
 export default function EntryScreen() {
   const colors = useWorkspaceColors();
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const { value: entries, loadFailed, retry, saving, save } = useGlossary();
+  const { saving, save, profileId } = useGlossary();
   const editing = id !== undefined;
-  const entry = entries?.find((item) => String(item.id) === id);
-  const missing = !!entries && editing && !entry;
+  const [entry, setEntry] = useState<Entry>();
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (id === undefined) return;
+    let active = true;
+    getEntry(id).then(value => { if (active && value.profileId === profileId) setEntry(value); else if (active) setLoadFailed(true); })
+      .catch(() => { if (active) setLoadFailed(true); });
+    return () => { active = false; };
+  }, [id, attempt, profileId]);
 
   return (
     <KeyboardAvoidingView behavior={process.env.EXPO_OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
@@ -28,15 +36,15 @@ export default function EntryScreen() {
       <ScrollView contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.content}>
         <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          {entries && !missing ? (
-            <EntryForm key={entry?.id ?? 'new'} entry={entry} entries={entries} saving={saving} save={save} />
+          {!editing || (entry && entry.id === id) ? (
+            <EntryForm key={entry?.id ?? 'new'} entry={editing ? entry : undefined} saving={saving} save={save} />
           ) : (
             <>
-              <Text accessibilityLiveRegion="polite" style={{ color: loadFailed || missing ? colors.danger : colors.muted }}>
-                {missing ? 'This entry could not be found.' : loadFailed ? 'Could not load entries.' : 'Loading entries…'}
+              <Text accessibilityLiveRegion="polite" style={{ color: loadFailed ? colors.danger : colors.muted }}>
+                {loadFailed ? 'Could not load entries.' : 'Loading entries…'}
               </Text>
               <View style={styles.actions}>
-                {loadFailed && <Action label="Retry" onPress={retry} />}
+                {loadFailed && <Action label="Retry" onPress={() => { setLoadFailed(false); setAttempt(value => value + 1); }} />}
                 <Action label="Cancel" kind="secondary" onPress={returnToGlossary} />
               </View>
             </>
@@ -47,11 +55,10 @@ export default function EntryScreen() {
   );
 }
 
-function EntryForm({ entry, entries, saving, save }: {
+function EntryForm({ entry, saving, save }: {
   entry?: Entry;
-  entries: Entry[];
   saving: boolean;
-  save: (entries: Entry[]) => Promise<boolean>;
+  save: (details: EntryDetails, original?: Entry) => Promise<boolean>;
 }) {
   const colors = useWorkspaceColors();
   const navigation = useNavigation();
@@ -68,14 +75,8 @@ function EntryForm({ entry, entries, saving, save }: {
       return;
     }
 
-    const id = entry?.id ?? entries.reduce((highest, item) => Math.max(highest, item.id), 0) + 1;
-    const savedEntry = { id, abbr, shortDesc, fullDesc };
-    const updatedEntries = entry
-      ? entries.map((item) => item.id === id ? savedEntry : item)
-      : [savedEntry, ...entries];
-
     try {
-      if (await save(updatedEntries) && navigation.isFocused()) {
+      if (await save({ abbr, shortDesc, fullDesc }, entry) && navigation.isFocused()) {
         returnToGlossary();
       }
     } catch {

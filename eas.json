@@ -12,10 +12,12 @@
       }
     },
     "preview": {
+      "developmentClient": false,
       "distribution": "internal"
     },
     "production": {
-      "autoIncrement": true
+      "autoIncrement": true,
+      "distribution": "store"
     }
   },
   "submit": {

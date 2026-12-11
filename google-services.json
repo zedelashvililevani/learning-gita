@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "37013913969",
+    "project_id": "learning-gita",
+    "storage_bucket": "learning-gita.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:37013913969:android:c527249baca6eca81eb6d0",
+        "android_client_info": {
+          "package_name": "com.zedelashvililevani.learninggita"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDoNZhKQq-cJalDtKK_TNRibRXR__DhdMo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

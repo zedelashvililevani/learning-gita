@@ -7,10 +7,10 @@ export default function AppTabs() {
   const contentStyle = { backgroundColor: colors.background };
 
   return (
-    <NativeTabs>
+    <NativeTabs backgroundColor="#24182F" tintColor="#D5ACFF" labelStyle={{ color: "#D0C4DB" }}>
       <NativeTabs.Trigger name="index" contentStyle={contentStyle}>
-        <NativeTabs.Trigger.Label>Main</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf={{ default: 'square.grid.2x2', selected: 'square.grid.2x2.fill' }} md="grid_view" />
+        <NativeTabs.Trigger.Label>Glossary</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf={{ default: 'book', selected: 'book.fill' }} md="menu_book" />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="profile" contentStyle={contentStyle}>
         <NativeTabs.Trigger.Label>Profile</NativeTabs.Trigger.Label>

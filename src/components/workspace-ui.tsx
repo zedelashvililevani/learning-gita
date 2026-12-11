@@ -51,7 +51,7 @@ export function Field({
         accessibilityLabel={label}
         multiline={multiline}
         placeholderTextColor={colors.muted}
-        autoCapitalize={multiline ? "sentences" : "words"}
+        autoCapitalize={props.autoCapitalize ?? (multiline ? "sentences" : "words")}
         autoCorrect={false}
         style={[
           styles.input,

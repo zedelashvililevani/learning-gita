@@ -45,3 +45,5 @@ example
 
 # ingnore build
 *.tar.gz
+*.apk
+*.ipa

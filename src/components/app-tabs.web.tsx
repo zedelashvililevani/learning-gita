@@ -10,14 +10,14 @@ export default function AppTabs() {
     <Tabs screenOptions={{
       headerShown: false,
       sceneStyle: { backgroundColor: colors.background },
-      tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border },
-      tabBarActiveTintColor: colors.accent,
-      tabBarInactiveTintColor: colors.muted,
+      tabBarStyle: { backgroundColor: "#24182F", borderColor: "#453553", borderWidth: 1, borderRadius: 24, marginHorizontal: 12, marginBottom: 8 },
+      tabBarActiveTintColor: "#D5ACFF",
+      tabBarInactiveTintColor: "#D0C4DB",
     }}>
       <Tabs.Screen name="index" options={{
-        title: 'Main',
+        title: 'Glossary',
         tabBarIcon: ({ color }) => (
-          <SymbolView name={{ ios: 'square.grid.2x2', android: 'grid_view', web: 'grid_view' }} tintColor={color} size={22} />
+          <SymbolView name={{ ios: 'book', android: 'menu_book', web: 'menu_book' }} tintColor={color} size={22} />
         ),
       }} />
       <Tabs.Screen name="profile" options={{
