@@ -8,18 +8,20 @@ import { useEffect, useState } from "react";
 import { Button, Text, View, useColorScheme } from "react-native";
 
 import { AnimatedSplashOverlay } from "@/components/animated-icon";
+import { StartupUpdates } from "@/components/startup-updates";
 import { useWorkspaceColors } from "@/components/workspace-ui";
 import { GlossaryProvider } from "@/hooks/use-glossary";
 import { useSession } from "@/hooks/use-session";
-import { StartupUpdates } from "@/components/startup-updates";
 
 SplashScreen.preventAutoHideAsync();
+// test
 
 export default function RootLayout() {
   const [splashDone, setSplashDone] = useState(false);
   const [ready, setReady] = useState(false);
 
-  if (!splashDone) return <AnimatedSplashOverlay onFinish={() => setSplashDone(true)} />;
+  if (!splashDone)
+    return <AnimatedSplashOverlay onFinish={() => setSplashDone(true)} />;
   if (!ready) return <StartupUpdates onReady={setReady} />;
   return <Application />;
 }
@@ -87,7 +89,10 @@ function Application() {
             <Stack.Protected guard={!session}>
               <Stack.Screen name="sign-in" options={{ title: "Sign in" }} />
             </Stack.Protected>
-            <Stack.Screen name="entry/[id]" options={{ title: "Shared entry", headerShown: false }} />
+            <Stack.Screen
+              name="entry/[id]"
+              options={{ title: "Shared entry", headerShown: false }}
+            />
           </Stack>
         </GlossaryProvider>
       )}
