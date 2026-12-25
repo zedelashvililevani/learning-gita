@@ -1,7 +1,7 @@
-import { ShareableEntry } from "@/components/shareable-entry";
 import { EntryReport } from "@/components/entry-report";
-import { BottomSheet, RNHostView } from "@expo/ui";
+import { ShareableEntry } from "@/components/shareable-entry";
 import { useEntryChecks } from "@/hooks/use-entry-checks";
+import { BottomSheet, RNHostView } from "@expo/ui";
 import { router, useLocalSearchParams } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { SymbolView } from "expo-symbols";
@@ -79,10 +79,15 @@ export default function MainScreen() {
       () => {
         if (!active) return;
         router.setParams({ entryId: undefined });
-        Alert.alert("Could not open entry", "The entry may no longer be available.");
+        Alert.alert(
+          "Could not open entry",
+          "The entry may no longer be available.",
+        );
       },
     );
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [entryId]);
 
   function closeDetail() {
@@ -121,13 +126,23 @@ export default function MainScreen() {
         onPress={() => checks.toggle(entry.id)}
         style={iconButton}
       >
-        <View style={{
-          width: 24, height: 24, borderRadius: 7, borderWidth: 2,
-          borderColor: checked ? colors.accent : colors.muted,
-          backgroundColor: checked ? colors.accent : "transparent",
-          alignItems: "center", justifyContent: "center",
-        }}>
-          {checked && <Text style={{ color: colors.background, fontWeight: "900" }}>✓</Text>}
+        <View
+          style={{
+            width: 24,
+            height: 24,
+            borderRadius: 7,
+            borderWidth: 2,
+            borderColor: checked ? colors.accent : colors.muted,
+            backgroundColor: checked ? colors.accent : "transparent",
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          {checked && (
+            <Text style={{ color: colors.background, fontWeight: "900" }}>
+              ✓
+            </Text>
+          )}
         </View>
       </Pressable>
     );
@@ -174,7 +189,9 @@ export default function MainScreen() {
 
   const filtered = useMemo(() => {
     if (status === "All" || !checks.checked) return matching;
-    return matching.filter(entry => checks.checked?.has(entry.id) === (status === "Checked"));
+    return matching.filter(
+      (entry) => checks.checked?.has(entry.id) === (status === "Checked"),
+    );
   }, [matching, checks.checked, status]);
 
   function chip(
@@ -281,7 +298,7 @@ export default function MainScreen() {
                     letterSpacing: -2,
                   }}
                 >
-                  Glossary
+                  Glossary - 1
                 </Text>
               </View>
               {entries && (
@@ -375,14 +392,16 @@ export default function MainScreen() {
                 </View>
               )}
               <View style={{ flexDirection: "row", gap: 6 }}>
-                {(["All", "Checked", "Unchecked"] as const).map(label =>
+                {(["All", "Checked", "Unchecked"] as const).map((label) =>
                   chip(label, status === label, () => setStatus(label), true),
                 )}
               </View>
               {!!checks.error && (
                 <View>
                   <Text style={{ color: colors.danger }}>{checks.error}</Text>
-                  {!checks.checked && <Action label="Retry" onPress={checks.retry} />}
+                  {!checks.checked && (
+                    <Action label="Retry" onPress={checks.retry} />
+                  )}
                 </View>
               )}
               {(tags.length > 0 || active.length > 0) && (
@@ -612,7 +631,9 @@ export default function MainScreen() {
                 </Text>
               </Pressable>
             </View>
-            {!!checks.error && <Text style={{ color: colors.danger }}>{checks.error}</Text>}
+            {!!checks.error && (
+              <Text style={{ color: colors.danger }}>{checks.error}</Text>
+            )}
             {detail && (
               <ScrollView
                 key={detail.id}
@@ -629,13 +650,21 @@ export default function MainScreen() {
                   <Text
                     selectable
                     accessibilityRole="header"
-                    style={{ color: colors.ink, fontSize: 30, fontWeight: "900" }}
+                    style={{
+                      color: colors.ink,
+                      fontSize: 30,
+                      fontWeight: "900",
+                    }}
                   >
                     {detail.abbr}
                   </Text>
                   <Text
                     selectable
-                    style={{ color: colors.ink, fontSize: 20, fontWeight: "600" }}
+                    style={{
+                      color: colors.ink,
+                      fontSize: 20,
+                      fontWeight: "600",
+                    }}
                   >
                     {detail.shortDesc}
                   </Text>
