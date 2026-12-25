@@ -298,7 +298,7 @@ export default function MainScreen() {
                     letterSpacing: -2,
                   }}
                 >
-                  Glossary - 1
+                  Glossary - 2
                 </Text>
               </View>
               {entries && (
