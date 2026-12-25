@@ -1,3 +1,4 @@
+import { notificationEntryId } from '@/lib/notification-entry';
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
 import { router, useRootNavigationState } from 'expo-router';
@@ -27,16 +28,22 @@ export function useNotificationNavigation(accountId?: string) {
         if (data?.type !== 'friend_request' && data?.type !== 'friend_entry') return;
         if (data.recipientId && data.recipientId !== accountId) return;
         let senderId = data.senderId;
+        const isEntry = data.type === 'friend_entry';
+        let entryId = notificationEntryId(data);
         try {
           // Earlier builds sent only the notification ID.
-          if (!senderId && typeof data.notificationId === 'string') {
+          if ((isEntry ? !entryId : !senderId) && typeof data.notificationId === 'string') {
             const result = await authenticatedFetch(apiUrl + '/notifications');
             if (!result.ok) throw new Error('Inbox unavailable');
-            const inbox: { id: string; sender: string }[] = await result.json();
-            senderId = inbox.find(item => item.id === data.notificationId)?.sender;
+            const inbox: Record<string, unknown>[] = await result.json();
+            const notice = inbox.find(item => item.id === data.notificationId);
+            senderId = notice?.sender;
+            if (notice) entryId = notificationEntryId(notice);
           }
           if (!active || latestTap !== request.identifier) return;
-          if (typeof senderId === 'string' && uuid.test(senderId)) {
+          if (isEntry && entryId) {
+            router.navigate({ pathname: '/', params: { entryId } });
+          } else if (!isEntry && typeof senderId === 'string' && uuid.test(senderId)) {
             router.navigate({ pathname: '/users/[id]', params: { id: senderId } });
           } else {
             router.navigate('/notifications');

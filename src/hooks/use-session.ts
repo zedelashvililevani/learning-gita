@@ -1,24 +1,34 @@
-import type { Session } from '@supabase/supabase-js';
-import { useEffect, useState } from 'react';
-import { AppState } from 'react-native';
-import { supabase } from '@/lib/auth';
+import { auth } from "@/lib/auth";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
 export function useSession() {
-  const [session, setSession] = useState<Session | null>();
+  const session = useSyncExternalStore(
+    auth.subscribe,
+    auth.snapshot,
+    () => undefined,
+  );
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
   useEffect(() => {
-    const { data } = supabase.auth.onAuthStateChange((_event, next) => setSession(next));
-    if (process.env.EXPO_OS === 'web') return () => data.subscription.unsubscribe();
-    function sync(state: string) {
-      if (state === 'active') void supabase.auth.startAutoRefresh();
-      else void supabase.auth.stopAutoRefresh();
-    }
-    sync(AppState.currentState ?? 'background');
-    const listener = AppState.addEventListener('change', sync);
+    let active = true;
+    auth
+      .restore()
+      .then((result) => {
+        if (active) setFailed(result === false);
+      })
+      .catch(() => {
+        // console.log('[auth] Could not restore session');
+        if (active) setFailed(true);
+      });
     return () => {
-      listener.remove();
-      data.subscription.unsubscribe();
-      void supabase.auth.stopAutoRefresh();
+      active = false;
     };
-  }, []);
-  return session;
+  }, [attempt]);
+
+  return {
+    session,
+    failed: failed && session === undefined,
+    retry: () => setAttempt((value) => value + 1),
+  };
 }

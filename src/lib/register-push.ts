@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { apiUrl, authenticatedFetch, supabase } from './auth';
+import { apiUrl, authenticatedFetch, auth } from './auth';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { Alert, AppState, Linking, Platform } from 'react-native';
 
@@ -75,8 +75,7 @@ export async function logPushTokens(promptIfDisabled = true) {
   if (!projectId) throw new Error('Missing EAS project ID.');
   const token = await notifications.getExpoPushTokenAsync({ projectId, devicePushToken });
   console.log('Expo push token:', token.data);
-  const { data } = await supabase.auth.getSession();
-  if (!data.session) return;
+  if (!auth.currentUser) return;
   await AsyncStorage.setItem('registered-expo-token', token.data);
   await updatePushDevice('POST', token.data);
 

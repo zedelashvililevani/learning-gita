@@ -1,5 +1,6 @@
-import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { notificationEntryId } from '@/lib/notification-entry';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { FlatList, Pressable, Text, View } from 'react-native';
 import { Action, useWorkspaceColors, workspaceStyles as styles } from '@/components/workspace-ui';
 import { apiUrl, authenticatedFetch } from '@/lib/auth';
@@ -13,10 +14,20 @@ export default function Notifications() {
   const colors = useWorkspaceColors();
   const [rows, setRows] = useState<Notice[]>();
   const [error, setError] = useState('');
-  const [refresh, setRefresh] = useState(0);
+  const [refresh, setRefresh] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  useFocusEffect(useCallback(() => {
+    setRefresh(0);
+    return () => {
+      setRefresh(null);
+      setRows(undefined);
+      setLoading(true);
+    };
+  }, []));
+
   useEffect(() => {
+    if (refresh === null) return;
     let active = true;
     async function load() {
       const response = await authenticatedFetch(apiUrl + '/notifications');
@@ -32,7 +43,7 @@ export default function Notifications() {
   function reload() {
     setError('');
     setLoading(true);
-    setRefresh(value => value + 1);
+    setRefresh(value => value === null ? null : value + 1);
   }
 
   async function respond(item: Notice, accept: boolean) {
@@ -56,13 +67,25 @@ export default function Notifications() {
     ListHeaderComponent={error ? <View><Text style={{ color: colors.danger }}>{error}</Text><Action label="Retry" onPress={reload} /></View> : undefined}
     ListEmptyComponent={error ? undefined : <Text style={{ color: colors.muted }}>{loading ? 'Loading notifications…' : 'No notifications yet.'}</Text>}
     renderItem={({ item }) => <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-      <Pressable accessibilityRole="link" accessibilityLabel={'Open sender profile: ' + item.sender_label}
-        style={{ minHeight: 44, justifyContent: 'center' }}
+      <Pressable accessibilityRole="link" style={{ minHeight: 44, justifyContent: 'center' }}
         onPress={() => router.push({ pathname: '/users/[id]', params: { id: item.sender } })}>
         <Text style={[styles.section, { color: colors.accent }]}>{item.sender_label}</Text>
       </Pressable>
-      <Text style={[styles.body, { color: colors.ink }]}>{item.body}</Text>
-      <Text style={{ color: colors.muted }}>{new Date(item.created_at).toLocaleString()}</Text>
+      <Pressable accessibilityRole="link"
+        accessibilityLabel={item.kind === 'friend_entry' ? 'Open entry: ' + item.body : 'Open sender profile: ' + item.sender_label}
+        style={{ minHeight: 44, justifyContent: 'center', gap: 6 }}
+        onPress={() => {
+          if (item.kind === 'friend_entry') {
+            const entryId = notificationEntryId(item);
+            if (entryId) router.navigate({ pathname: '/', params: { entryId } });
+            else setError('This notification has no entry link.');
+          } else {
+            router.push({ pathname: '/users/[id]', params: { id: item.sender } });
+          }
+        }}>
+        <Text style={[styles.body, { color: colors.ink }]}>{item.body}</Text>
+        <Text style={{ color: colors.muted }}>{new Date(item.created_at).toLocaleString()}</Text>
+      </Pressable>
       {item.kind === 'friend_request' && (item.request_status === 'pending' ? <View style={styles.actions}>
         <Action label="Accept" disabled={busy || loading} onPress={() => respond(item, true)} />
         <Action label="Decline" kind="secondary" disabled={busy || loading} onPress={() => respond(item, false)} />

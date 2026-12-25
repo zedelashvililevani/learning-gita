@@ -12,7 +12,28 @@
           "package_name": "com.zedelashvililevani.learninggita"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "37013913969-4r16qolct5tvacnmle208tf1uon2qpij.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.zedelashvililevani.learninggita",
+            "certificate_hash": "f336d41d74cc3aa47b503f9f2aab9fec34cf2329"
+          }
+        },
+        {
+          "client_id": "37013913969-fqu146s7s1uchrcski41q19itje21otb.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.zedelashvililevani.learninggita",
+            "certificate_hash": "85ec323214f011e258f0d0c1fb656e14cf00603f"
+          }
+        },
+        {
+          "client_id": "37013913969-t0oh8hvmrs0q3g53oliri9f3kjhk9ape.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyDoNZhKQq-cJalDtKK_TNRibRXR__DhdMo"
@@ -20,7 +41,19 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "37013913969-t0oh8hvmrs0q3g53oliri9f3kjhk9ape.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "37013913969-tn72f0r02ntv637t3oed6rno25a44ocs.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.zedelashvililevani.learninggita"
+              }
+            }
+          ]
         }
       }
     }

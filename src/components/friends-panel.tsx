@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
+import { useGlossary } from '@/hooks/use-glossary';
+import { useCallback, useEffect, useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
 import { Action, Field, useWorkspaceColors, workspaceStyles as styles } from './workspace-ui';
 import { Initials, profileStyles as design } from './profile-design';
 import { apiUrl, authenticatedFetch } from '@/lib/auth';
@@ -21,17 +23,63 @@ export async function loadPeople(path = '/friends'): Promise<Person[]> {
 export function FriendsPanel() {
   const colors = useWorkspaceColors();
   const [query, setQuery] = useState('');
-  const [revision, setRevision] = useState(0);
+  const [revision, setRevision] = useState<number | null>(null);
   const [result, setResult] = useState<{ term: string; rows?: Person[]; error?: string }>();
   const [actionError, setActionError] = useState('');
   const [busy, setBusy] = useState(false);
+  const { retry } = useGlossary();
+  const [blocked, setBlocked] = useState<Omit<Person, 'status'>[]>();
+  const [showBlocked, setShowBlocked] = useState(false);
   const term = query.trim();
   const people = result?.term === term ? result.rows : undefined;
   const loadError = result?.term === term ? result.error : undefined;
+  function refresh() {
+    setRevision(value => value === null ? null : value + 1);
+  }
+
+  useFocusEffect(useCallback(() => {
+    setRevision(0);
+    return () => {
+      setRevision(null);
+      setResult(undefined);
+      setBlocked(undefined);
+    };
+  }, []));
+
   useEffect(() => {
+    if (revision === null) return;
+    let active = true;
+    if (showBlocked) {
+      void authenticatedFetch(apiUrl + '/blocks').then(async response => {
+        if (!response.ok) throw new Error();
+        const rows = await response.json();
+        if (active) setBlocked(rows);
+      }).catch(() => { if (active) setActionError('Could not load blocked users.'); });
+    }
+    return () => { active = false; };
+  }, [revision, showBlocked]);
+
+  async function unblock(id: string) {
+    setBusy(true);
+    setActionError('');
+    try {
+      const response = await authenticatedFetch(apiUrl + '/blocks/' + id, { method: 'DELETE' });
+      if (!response.ok) throw new Error();
+      setBlocked(rows => rows?.filter(row => row.profile_id !== id));
+      refresh();
+      void retry();
+    } catch {
+      setActionError('Could not unblock this user.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  useEffect(() => {
+    if (revision === null) return;
     let active = true;
     const timer = setTimeout(() => {
-      const path = term ? '/friends/search?q=' + encodeURIComponent(term) : '/friends';
+      const path = term ? '/friends/search?q=' + encodeURIComponent(term) : '/friends?suggestions=true';
       void loadPeople(path).then(rows => {
         if (active) setResult({ term, rows });
       }).catch(() => {
@@ -55,12 +103,13 @@ export function FriendsPanel() {
       setActionError(error instanceof Error ? error.message : 'Could not update the request.');
     } finally {
       setBusy(false);
-      setRevision(value => value + 1);
+      refresh();
     }
   }
 
   const groups = term ? [['Search results', people]] as const : [
     ['Incoming requests', people?.filter(p => p.status === 'received')],
+    ['Suggested friends', people?.filter(p => p.status === 'none')],
     ['My friends', people?.filter(p => p.status === 'friend')],
     ['Sent requests', people?.filter(p => p.status === 'sent')],
   ] as const;
@@ -79,15 +128,18 @@ export function FriendsPanel() {
         flexWrap: 'wrap', minHeight: 62, paddingVertical: 6,
         borderBottomWidth: index < rows.length - 1 ? 1 : 0, borderColor: colors.border,
       }]}>
+        <Pressable accessibilityRole="link" style={{ flex: 1, minWidth: 160, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48 }}
+          onPress={() => router.push({ pathname: '/users/[id]', params: { id: person.profile_id } })}>
         <Initials name={[person.name, person.last_name].filter(Boolean).join(' ') || person.nickname} tone={index + (person.status === 'friend' ? 1 : person.status === 'sent' ? 3 : 0)} />
         <View style={{ flex: 1, minWidth: 105 }}>
           <Text style={[design.heading, { color: colors.ink, fontSize: 18 }]}>
             {[person.name, person.last_name].filter(Boolean).join(' ') || person.nickname || 'Member'}
           </Text>
-          <Text selectable style={[design.body, { color: colors.muted }]}>
+          <Text style={[design.body, { color: colors.muted }]}>
             {person.nickname ? '@' + person.nickname : person.profile_id}
           </Text>
         </View>
+        </Pressable>
         {person.status === 'none' && <Action label="Add friend" disabled={busy} onPress={() => respond(person, 'POST')} />}
         {person.status === 'received' && <View style={styles.actions}>
           <Action label="Accept" disabled={busy} onPress={() => respond(person, 'PATCH')} />
@@ -98,6 +150,18 @@ export function FriendsPanel() {
         </Text>}
       </View>)}
     </View>)}
-    <Action kind="secondary" label={loadError ? 'Retry' : 'Refresh'} disabled={busy} onPress={() => setRevision(value => value + 1)} />
+    <Action kind="secondary" label={showBlocked ? 'Hide blocked users' : 'Blocked users'}
+      onPress={() => setShowBlocked(value => !value)} />
+    {showBlocked && <View style={{ gap: 10 }}>
+      {!blocked && !actionError && <Text style={{ color: colors.muted }}>Loading…</Text>}
+      {blocked?.length === 0 && <Text style={{ color: colors.muted }}>No blocked users.</Text>}
+      {blocked?.map(person => <View key={person.profile_id} style={design.row}>
+        <Text style={[design.body, { flex: 1, color: colors.ink }]}>
+          {person.nickname ? '@' + person.nickname : [person.name, person.last_name].join(' ').trim() || person.profile_id}
+        </Text>
+        <Action label="Unblock" kind="secondary" disabled={busy} onPress={() => unblock(person.profile_id)} />
+      </View>)}
+    </View>}
+    <Action kind="secondary" label={loadError ? 'Retry' : 'Refresh'} disabled={busy} onPress={refresh} />
   </View>;
 }

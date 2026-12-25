@@ -3,11 +3,12 @@ import { Stack } from 'expo-router/stack';
 import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, ScrollView, Text, View } from 'react-native';
 
+import { TagField, parseTags } from '@/components/tag-field';
 import { EntryFields } from '@/components/entry-fields';
 import { Action, useWorkspaceColors, workspaceStyles as styles } from '@/components/workspace-ui';
 import { getEntry, useGlossary, type Entry, type EntryDetails } from '@/hooks/use-glossary';
 
-const emptyDraft: EntryDetails = { abbr: '', shortDesc: '', fullDesc: '' };
+const emptyDraft: EntryDetails = { tags: [], abbr: '', shortDesc: '', fullDesc: '' };
 
 function returnToGlossary() {
   if (router.canGoBack()) router.back();
@@ -63,6 +64,7 @@ function EntryForm({ entry, saving, save }: {
   const colors = useWorkspaceColors();
   const navigation = useNavigation();
   const [draft, setDraft] = useState<EntryDetails>(entry ?? emptyDraft);
+  const [tagText, setTagText] = useState(draft.tags.length ? draft.tags.join(', ') + ', ' : '');
   const [error, setError] = useState('');
 
   async function saveEntry() {
@@ -76,7 +78,7 @@ function EntryForm({ entry, saving, save }: {
     }
 
     try {
-      if (await save({ abbr, shortDesc, fullDesc }, entry) && navigation.isFocused()) {
+      if (await save({ tags: parseTags(tagText), abbr, shortDesc, fullDesc }, entry) && navigation.isFocused()) {
         returnToGlossary();
       }
     } catch {
@@ -87,6 +89,7 @@ function EntryForm({ entry, saving, save }: {
   return (
     <>
       <EntryFields draft={draft} onChange={setDraft} saving={saving} />
+      <TagField value={tagText} onChange={setTagText} saving={saving} />
       {!!error && <Text accessibilityLiveRegion="polite" style={{ color: colors.danger }}>{error}</Text>}
       <View style={styles.actions}>
         <Action label={saving ? 'Saving…' : 'Save entry'} disabled={saving} onPress={saveEntry} />

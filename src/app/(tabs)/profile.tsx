@@ -8,7 +8,7 @@ import { Clipboard, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Action, Field, useWorkspaceColors, workspaceStyles as styles } from '@/components/workspace-ui';
 import { useGlossary } from "@/hooks/use-glossary";
-import { apiUrl, authenticatedFetch, supabase } from '@/lib/auth';
+import { apiUrl, authenticatedFetch, auth } from '@/lib/auth';
 
 type Profile = { profile_id: string; email: string; name: string; last_name: string; nickname: string; idea: string };
 const fields = [['nickname', 'Nickname'], ['name', 'Name'], ['last_name', 'Last name'], ['idea', 'Idea description']] as const;
@@ -29,10 +29,20 @@ export default function ProfileScreen() {
   const [attempt, setAttempt] = useState(0);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
-  const [password, setPassword] = useState('');
-  const [confirmation, setConfirmation] = useState('');
-  const [changingPassword, setChangingPassword] = useState(false);
+  const [menu, setMenu] = useState<'closed' | 'open' | 'confirm'>('closed');
+  const [deletionError, setDeletionError] = useState('');
 
+  async function deleteProfile() {
+    if (busy || !profile || menu !== 'confirm') return;
+    setBusy(true);
+    setDeletionError('');
+    try {
+      await auth.deleteProfile(profile.profile_id);
+    } catch {
+      setDeletionError('Could not confirm deletion. Check your connection and try again.');
+      setBusy(false);
+    }
+  }
   useEffect(() => {
     let active = true;
     async function load() {
@@ -69,24 +79,33 @@ export default function ProfileScreen() {
     void refreshGlossary();
   }
 
-  function closePasswordForm() {
-    setPassword('');
-    setConfirmation('');
-    setChangingPassword(false);
-  }
-  async function changePassword() {
-    if (!password || password !== confirmation) throw new Error('Enter matching passwords.');
-    const { error } = await supabase.auth.updateUser({ password });
-    if (error) throw error;
-    closePasswordForm();
-    setMessage('Password updated.');
-  }
   return <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: colors.surface }}>
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
-      <Text accessibilityRole="header" style={[design.title, { color: colors.ink }]}>Profile</Text>
+      <View style={design.row}>
+        <Text accessibilityRole="header" style={[design.title, { color: colors.ink, flex: 1 }]}>Profile</Text>
+        {profile && !draft && <Pressable accessibilityRole="button" accessibilityLabel="Profile actions"
+          accessibilityState={{ expanded: menu !== 'closed', disabled: busy }} disabled={busy}
+          onPress={() => { setMenu(menu === 'closed' ? 'open' : 'closed'); setDeletionError(''); }}
+          style={{ minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ fontSize: 22, color: colors.accent }}>•••</Text>
+        </Pressable>}
+      </View>
+      {menu === 'open' && <Action label="Delete account" kind="danger" onPress={() => setMenu('confirm')} />}
+      {menu === 'confirm' && <View style={[styles.card, { borderColor: colors.border }]}>
+        <Text accessibilityRole="header" style={[styles.section, { color: colors.ink }]}>Are you sure you want to delete your account?</Text>
+        <Text style={[styles.body, { color: colors.muted }]}>
+          Your profile and entries will be hidden. Your data will stay in the database, but you’ll lose access to this profile on all devices. Signing in again creates a new, empty profile.
+        </Text>
+        {!!deletionError && <Text accessibilityRole="alert" style={{ color: colors.danger }}>{deletionError}</Text>}
+        <View style={styles.actions}>
+          <Action label="Cancel" kind="secondary" disabled={busy} onPress={() => { setMenu('closed'); setDeletionError(''); }} />
+          <Action label={busy ? 'Deleting…' : 'Yes, delete account'} kind="danger" disabled={busy} onPress={deleteProfile} />
+        </View>
+      </View>}
+      {menu !== 'confirm' && <>
       {profile ? <>
         <ProfileOverview profile={profile} ideaLabel="My idea"
-          identityAction={!draft && <Action label="Edit profile" disabled={busy} onPress={() => setDraft(profile)} />}
+          identityAction={!draft && <Action label="Edit profile" disabled={busy} onPress={() => { setMenu('closed'); setDraft(profile); }} />}
           ideaEditor={draft ? <View style={[design.section, { borderColor: colors.border }]}>
           {fields.map(([key, label]) => <Field key={key} label={label} value={draft[key] ?? ''}
             autoCapitalize={key === 'nickname' ? 'none' : undefined} multiline={key === 'idea'}
@@ -115,19 +134,13 @@ export default function ProfileScreen() {
         </View>
       </Pressable>
       <View style={[design.section, { borderColor: colors.border }]}>
-        {changingPassword ? <>
-          <Field label="New password" autoComplete="new-password" autoCapitalize="none" secureTextEntry value={password} onChangeText={setPassword} />
-          <Field label="Confirm new password" autoComplete="new-password" autoCapitalize="none" secureTextEntry value={confirmation} onChangeText={setConfirmation} />
-          <Action label="Save password" disabled={busy} onPress={() => run(changePassword)} />
-          <Action label="Cancel password change" kind="secondary" disabled={busy} onPress={closePasswordForm} />
-        </> : <Action label="Change password" kind="secondary" disabled={busy} onPress={() => setChangingPassword(true)} />}
         {!!message && <Text accessibilityLiveRegion="polite" style={{ color: colors.ink }}>{message}</Text>}
         <Action label="Sign out" kind="secondary" disabled={busy} onPress={() => run(async () => {
-          await unregisterPushDevice();
-          const { error } = await supabase.auth.signOut({ scope: 'local' });
-          if (error) throw error;
+          await unregisterPushDevice().catch(() => console.log("[auth] Push removal failed"));
+          await auth.signOut();
         })} />
       </View>
+      </>}
     </ScrollView>
   </SafeAreaView>;
 }

@@ -2,7 +2,7 @@
   "expo": {
     "name": "learning-gita",
     "slug": "learning-gita",
-    "version": "1.0.1",
+    "version": "1.3.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "learninggita",
@@ -10,12 +10,29 @@
     "ios": {
       "bundleIdentifier": "com.zedelashvililevani.learninggita",
       "infoPlist": {
+        "NSPhotoLibraryUsageDescription": "Learning Gita uses your photo library to save screenshots of glossary entries when you choose Save Image from the share menu.",
         "ITSAppUsesNonExemptEncryption": false
       },
-      "googleServicesFile": "./GoogleService-Info.plist"
+      "googleServicesFile": "./GoogleService-Info.plist",
+      "associatedDomains": ["applinks:gita-back-2026.vercel.app"],
+      "usesAppleSignIn": true
     },
     "android": {
       "predictiveBackGestureEnabled": false,
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "gita-back-2026.vercel.app",
+              "pathPrefix": "/entry/"
+            }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ],
       "package": "com.zedelashvililevani.learninggita",
       "googleServicesFile": "./google-services.json"
     },
@@ -40,7 +57,9 @@
       ],
       "expo-secure-store",
       "expo-status-bar",
-      "expo-notifications"
+      "expo-notifications",
+      "expo-apple-authentication",
+      "@react-native-google-signin/google-signin"
     ],
     "experiments": {
       "typedRoutes": true,
@@ -55,6 +74,13 @@
       "eas": {
         "projectId": "ad7f0d91-35a3-4ff4-8d98-9f4ad67b0887"
       }
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "checkAutomatically": "ON_ERROR_RECOVERY",
+      "url": "https://u.expo.dev/ad7f0d91-35a3-4ff4-8d98-9f4ad67b0887"
     }
   }
 }
