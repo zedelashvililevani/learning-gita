@@ -14,7 +14,7 @@ import { GlossaryProvider } from "@/hooks/use-glossary";
 import { useSession } from "@/hooks/use-session";
 
 SplashScreen.preventAutoHideAsync();
-// test
+// test-1
 
 export default function RootLayout() {
   const [splashDone, setSplashDone] = useState(false);
